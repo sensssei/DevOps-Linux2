@@ -293,4 +293,4 @@ nmap отвечает на вопросы:
 ![Проверяем ws1 из ws2](ScreenShots/Part4-Screen7.png)
 
 - Создал Dump-ы машин:
-![Дампы](ScreenShots/Part4-Screen8.png)
+![Дампы](ScreenShots/Part4-Screen9.png)
