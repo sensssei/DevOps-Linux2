@@ -315,3 +315,132 @@ nmap отвечает на вопросы:
 - Назначаем сетевые адаптеры(Adapter1 оставим для NAT, Adapter4 будет для подключения по ssh)
 1. Для r1 включаем Adapter2 → net-A, Adapter3 → net-B
 2. Для r2 включаем Adapter2 → net-B, Adapter3 → net-C
+3. Для ws1 включаем Adapter2 → net-A
+4. Для ws21 включаем Adapter2 → net-C
+5. Для ws22 включаем Adapter2 → net-C
+- Результат:
+![r1](ScreenShots/Part5-Screen3.png)
+![r2](ScreenShots/Part5-Screen4.png)
+![ws1](ScreenShots/Part5-Screen5.png)
+![ws21](ScreenShots/Part5-Screen6.png)
+![ws22](ScreenShots/Part5-Screen7.png)
+- Результат команды ip link:
+![iplink](ScreenShots/Part5-Screen8.png)
+
+- Теперь необходимо настроить саму сеть через конфиги
+- r1
+![r1](ScreenShots/Part5-Screen9.png)
+- r2
+![r2](ScreenShots/Part5-Screen10.png)
+- ws11
+![ws11](ScreenShots/Part5-Screen11.png)
+- ws21
+![ws21](ScreenShots/Part5-Screen12.png)
+- ws22
+![ws22](ScreenShots/Part5-Screen13.png)
+
+# 5.1 Настройка адресов машин
+- Проверим что ip задан верно
+- r1
+![r1](ScreenShots/Part5-Screen14.png)
+- r2
+![r2](ScreenShots/Part5-Screen15.png)
+- ws11
+![ws11](ScreenShots/Part5-Screen16.png)
+- ws21
+![ws21](ScreenShots/Part5-Screen17.png)
+- ws22
+![ws22](ScreenShots/Part5-Screen18.png)
+- Пингуем ws22 c ws21
+![пингуем ws22 c ws21](ScreenShots/Part5-Screen19.png)
+- Пингуем ws11 c r1
+![Пингуем ws11 c r1](ScreenShots/Part5-Screen20.png)
+# 5.2 Включаем переадресацию ip-адресов
+- sudo sysctl -w net.ipv4.ip_forward=1
+- Результат будет одинаковый для всех машин
+![Включаем форвардинг на r1](ScreenShots/Part5-Screen21.png)
+- Данный способ временный до перезагрузки системы
+- Включаем постоянную переадресацию для всех машины
+- sudo nano /etc/sysctl.conf
+![Включаем форвардинг на r1](ScreenShots/Part5-Screen22.png)
+- Принимаем изменения - sudo sysctl -p
+![Принимаем изменения на r1](ScreenShots/Part5-Screen23.png)
+# 5.3 Настройка машрута по умолчанию(шлюзов)
+- Создаем шлюз для ws11
+- Открываем конфиг netplan - sudo nano /etc/netplan/00-installer-config.yaml
+![Меняем конфиг на ws11](ScreenShots/Part5-Screen24.png)
+- Проверяем маршруты для ws11 - ip r
+![Проверка](ScreenShots/Part5-Screen25.png)
+- Создаем шлюз для ws21
+![Создаем шлюз](ScreenShots/Part5-Screen27.png)
+- Проверка
+![Проверка](ScreenShots/Part5-Screen26.png)
+- Создаем шлюз для ws22
+![Создаем шлюз](ScreenShots/Part5-Screen28.png)
+- Проверка
+![Проверка](ScreenShots/Part5-Screen29.png)
+- Пробуем с ws11 пропинговать r2
+![Пингуем с ws11 r2](ScreenShots/Part5-Screen30.png)
+- Используем tcdump чтобы удостовериться - sudo tcpdump -tn -i enp0s8
+![tcdump](ScreenShots/Part5-Screen31.png)
+# 5.4 Добавление статических маршрутов
+- Схема логики маршрутизации
+- [ws11 10.10.0.2] ←→ [r1] ←→ [r2] ←→ [ws21/ws22]
+- r1 соединён с r2 через сеть 10.100.0.0/16
+- r1 обслуживает сеть 10.10.0.0/18
+- r2 обслуживает сеть 10.20.0.0/26
+
+- Настраиваем r1
+- Снова меняем в конфиге netplan и добавляем статические маршруты для связи между роутерами
+![Добавляем статические маршруты](ScreenShots/Part5-Screen32.png)
+- sudo netplan apply - принимаем изменения
+- Проверяем новые маршруты для r1 - ip r
+![Проверяем r1](ScreenShots/Part5-Screen33.png)
+- Добавляем маршрут для r2
+![Проверяем](ScreenShots/Part5-Screen34.png)
+- Проверяем новые маршруты для r2 - ip r
+![Проверяем r2](ScreenShots/Part5-Screen35.png)
+
+- На ws11 пингуем ws21
+![Пингуем](ScreenShots/Part5-Screen36.png)
+
+- На r1 ставим прослушку - sudo tcpdump -tnv -i enp0s8
+![Прослушка r1](ScreenShots/Part5-Screen37.png)
+
+# Part 6 Динамическая настройка IP с помощью DHCP
+- Настройка r2 - sudo nano /etc/dhcp/dhcpd.conf
+- Указываем адрес маршрутизатора по умолчанию, DNS-сервер и адрес внутренней сети.
+![Указываем адрес](ScreenShots/Part5-Screen38.png)
+- Настройка DNS на r2
+- sudo nano /etc/resolv.conf
+![настройка](ScreenShots/Part5-Screen38.png)
+- Перезапуск DHCP - sudo systemctl restart isc-dhcp-server
+![настройка](ScreenShots/Part5-Screen40.png)
+- Результат ws21 после перезагрузки и ip a
+![настройка](ScreenShots/Part5-Screen41.png)
+
+- DHCP с привязкой к MAC
+- Настройка MAC для ws11
+![настройка](ScreenShots/Part5-Screen42.png)
+- sudo netplan apply
+- Настройка DHCP на r1 с привязкой к MAC
+![настройка](ScreenShots/Part5-Screen43.png)
+- sudo systemctl status isc-dhcp-server - проверка статуса DHCP Сервера на r1
+![настройка](ScreenShots/Part5-Screen44.png)
+
+# Part 7. NAT
+- На ws22 и r1:
+- Открываем файл /etc/apache2/ports.conf:
+- sudo nano /etc/apache2/ports.conf
+- меняем строку
+![настройка](ScreenShots/Part5-Screen45.png)
+- sudo systemctl start apache2
+- sudo systemctl status apache2
+![настройка](ScreenShots/Part5-Screen46.png)
+
+-Настройка NAT на r2
+![настройка](ScreenShots/Part5-Screen47.png)
+- sudo chmod +x /home/user1/firewall.sh
+- sudo /home/user1/firewall.sh
+# SSH
+![](ScreenShots/Part5-Screen48.png)
